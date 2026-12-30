@@ -58,7 +58,7 @@ Where the Keras model goes wrong:
 | 500 cat photos | **462** | 38 |
 | 500 dog photos | 20 | **480** |
 
-It misses a cat almost twice as often as a dog. With only four training images for each class, a few more photos of different cats would help most.
+It misses a cat almost twice as often as a dog. With only four training images for each class, photos of more cats are the first thing to add.
 
 Quantization cuts the file by 72% and costs 0.3 points of accuracy, which makes the model a better fit for a phone or a small robot computer.
 
