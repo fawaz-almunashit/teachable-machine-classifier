@@ -14,11 +14,31 @@ A small image classifier taken through the whole workflow: collect samples, trai
 | Classes | `DOG`, `CAT` |
 | Samples | 4 images for each class |
 | Input | 224 × 224 RGB, pixel values scaled to −1 to 1 |
-| Network | MobileNetV2 feature extractor (width 0.35), then a 100-unit dense layer and a softmax over 2 classes |
 | Parameters | 538,508 |
 | File | `model/keras_model.h5`, 2.4 MB |
 
 Transfer learning is what makes eight images enough: the MobileNetV2 layers already know how to describe an image, and training only fits the small layers on top.
+
+## From photo to answer
+
+| Step | Output | Parameters |
+| --- | --- | --- |
+| Crop the center and resize | 224 × 224 × 3 | |
+| Scale each pixel: $`x' = x/127.5 - 1`$ | values from −1 to 1 | |
+| MobileNetV2 (width 0.35), trained before on ImageNet | 7 × 7 × 1,280 features | 410,208, fixed |
+| Average over the 7 × 7 positions | 1,280 numbers | |
+| Dense layer with ReLU | 100 numbers | 128,100, trained |
+| Dense layer with softmax: $`p_i = e^{z_i} / \sum_j e^{z_j}`$ | 2 probabilities | 200, trained |
+
+In [`classify.py`](classify.py), the preparation is three lines:
+
+```python
+image = ImageOps.fit(image.convert("RGB"), (224, 224), Image.Resampling.LANCZOS)
+pixels = np.asarray(image, dtype=np.float32) / 127.5 - 1
+return pixels[np.newaxis, ...]
+```
+
+**Smaller file.** [`convert_to_tflite.py`](convert_to_tflite.py) stores each weight $`w`$ as an 8-bit integer $`q = \text{round}(w/s)`$, with one scale $`s`$ for each output channel. The model computes with $`w \approx s\,q`$.
 
 ## Result
 
@@ -31,7 +51,16 @@ Both versions of the model were tested on 1,000 photos that were not used in tra
 | Dogs | 96.0% | 96.2% |
 | File size | 2,453 KB | **684 KB** |
 
-Quantization stores the weights as 8-bit integers. It cuts the file by 72% and costs 0.3 points of accuracy, which makes the model a better fit for a phone or a small robot computer.
+Where the Keras model goes wrong:
+
+| | Answer: cat | Answer: dog |
+| --- | --- | --- |
+| 500 cat photos | **462** | 38 |
+| 500 dog photos | 20 | **480** |
+
+It misses a cat almost twice as often as a dog. With only four training images for each class, a few more photos of different cats would help most.
+
+Quantization cuts the file by 72% and costs 0.3 points of accuracy, which makes the model a better fit for a phone or a small robot computer.
 
 ## Run it
 
